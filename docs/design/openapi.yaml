@@ -1,0 +1,537 @@
+# สเปก API ของระบบ SE LabBook · ทีมสมมุติ T00 · รายวิชา ENGSE601 ภาค 2/2569
+# ไฟล์นี้เป็นสเปกฉบับเต็มของหัวข้อ 6.2 ในเอกสารออกแบบ (SDD-T00) ฉบับ 1.1 ตารางในเอกสารออกแบบเป็นเพียงสรุป
+# ชื่อ บัญชี และข้อมูลทั้งหมดเป็นข้อมูลสมมุติ
+#
+# x-requirements  ความต้องการใน SRS ฉบับ 1.2 ที่ operation นี้รองรับ ใช้สอบย้อนกลับ และใช้ตั้งกรณีทดสอบ API
+# x-roles         บทบาทที่เรียกได้ ตรงกับตารางสิทธิ์ใน SRS ภาคผนวก ค (NFR-07)
+# ทุก operation ที่ไม่ได้เขียนไว้ว่าเรียกได้ทุกคน ต้องมี session และตอบ 401 เมื่อไม่มี
+openapi: 3.1.0
+info:
+  title: SE LabBook API
+  version: "1.1"
+  summary: API ของระบบจองห้องปฏิบัติการและยืมอุปกรณ์ (ระบบสมมุติ)
+  description: |
+    อ้างอิง SRS ระบบ SE LabBook ฉบับ 1.2 และเอกสารออกแบบฉบับ 1.1 (18 ธ.ค. 2569)
+
+    - เวลาทุกค่าเป็น ISO 8601 พร้อมเขตเวลา เช่น `2026-12-10T13:00:00+07:00`
+    - ข้อผิดพลาดทุกกรณีตอบเป็น `Error` รหัสในฟิลด์ `code` คงที่ ใช้เขียนกรณีทดสอบได้
+    - ทุกคำขอที่สร้างหรือเปลี่ยนข้อมูล API เขียน audit_logs ใน transaction เดียวกัน (NFR-06)
+
+    ประวัติ
+    - 1.0 (14 ธ.ค. 2569) ฉบับส่งทบทวนการออกแบบครั้งที่ 4
+    - 1.1 (18 ธ.ค. 2569) ตารางห้องแยกข้อมูลตอบกลับตามบทบาท (DR-02) ตามผลการทบทวนข้อ 2
+servers:
+  - url: http://localhost:3000
+    description: เครื่องของนักพัฒนา (npm run dev)
+tags:
+  - name: auth
+    description: เข้าสู่ระบบผ่าน Microsoft Entra ID (F-01)
+  - name: booking
+    description: ตารางห้อง ค้นหาห้องว่าง จอง ยกเลิก และพิจารณาคำขอ (F-02)
+  - name: loan
+    description: ยืมและคืนอุปกรณ์ที่เคาน์เตอร์ (F-03)
+  - name: report
+    description: รายงานการใช้ห้องและส่งออก CSV (F-05)
+security:
+  - session: []
+
+paths:
+  /api/auth/login:
+    get:
+      tags: [auth]
+      operationId: login
+      summary: ส่งต่อไปเข้าสู่ระบบที่ Microsoft Entra ID
+      security: []
+      x-requirements: [FR-01.01]
+      x-roles: [ทุกคน]
+      responses:
+        "302":
+          description: ส่งต่อไปหน้าเข้าสู่ระบบของ Entra ID แบบ authorization code
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+
+  /api/auth/callback:
+    get:
+      tags: [auth]
+      operationId: authCallback
+      summary: รับผลจาก Entra ID ตรวจโดเมน แล้วสร้าง session
+      security: []
+      x-requirements: [FR-01.01, FR-01.02, DR-04]
+      x-roles: [ทุกคน]
+      parameters:
+        - { name: code, in: query, required: true, schema: { type: string } }
+        - { name: state, in: query, required: true, schema: { type: string } }
+      responses:
+        "302":
+          description: |
+            สร้าง session แล้วส่งกลับหน้าเว็บ ถ้า users.privacy_ack_at ยังว่าง หน้าเว็บแสดงประกาศความเป็นส่วนตัวก่อน (DR-04)
+          headers:
+            Set-Cookie:
+              description: cookie ของ session แบบ HttpOnly และ Secure
+              schema: { type: string }
+        "403":
+          description: บัญชีไม่อยู่ในโดเมน @rmutl.ac.th หรือ @live.rmutl.ac.th (FR-01.02)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: DOMAIN_NOT_ALLOWED, message: บัญชีนี้ไม่มีสิทธิ์ใช้งาน }
+
+  /api/rooms/{id}/schedule:
+    get:
+      tags: [booking]
+      operationId: getRoomSchedule
+      summary: ตารางการใช้ห้องตามช่วงวันที่
+      description: |
+        ชื่อผู้จอง (`bookedBy`) ส่งให้เฉพาะเจ้าหน้าที่ อาจารย์ และผู้ดูแลระบบ
+        นักศึกษาได้เพียงช่วงเวลาและสถานะว่าไม่ว่าง (DR-02 แก้ในฉบับ 1.1)
+      x-requirements: [FR-02.01, DR-02]
+      x-roles: [นักศึกษา, อาจารย์, เจ้าหน้าที่, ผู้ดูแลระบบ]
+      parameters:
+        - $ref: "#/components/parameters/RoomId"
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: "2026-12-07" }
+        - { name: to, in: query, required: true, description: ไม่เกิน 7 วันจาก from (NFR-01), schema: { type: string, format: date }, example: "2026-12-13" }
+      responses:
+        "200":
+          description: รายการจองที่ยืนยันแล้วและรออนุมัติในช่วงที่ขอ เรียงตามเวลาเริ่ม
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ScheduleItem" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/rooms/available:
+    get:
+      tags: [booking]
+      operationId: findAvailableRooms
+      summary: ค้นหาห้องว่างตามวันที่ ช่วงเวลา และจำนวนที่นั่ง
+      x-requirements: [FR-02.07]
+      x-roles: [นักศึกษา, อาจารย์, เจ้าหน้าที่, ผู้ดูแลระบบ]
+      parameters:
+        - { name: startAt, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: endAt, in: query, required: true, schema: { type: string, format: date-time } }
+        - { name: minSeats, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: ห้องที่ไม่มีการจองทับช่วงนี้และมีที่นั่งไม่น้อยกว่า minSeats
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Room" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/bookings:
+    post:
+      tags: [booking]
+      operationId: createBooking
+      summary: ส่งคำขอจองห้อง
+      description: |
+        สถานะเริ่มต้นตาม BRL-02 จองไม่เกิน 4 ชั่วโมงและอยู่ในช่วง 08.00–20.00 น. ได้ `confirmed` นอกเหนือจากนี้ได้ `pending`
+        ฐานข้อมูลกันช่วงเวลาทับด้วย exclusion constraint แม้มีคำขอเข้ามาพร้อมกัน (ADR-02)
+      x-requirements: [FR-02.02, FR-02.03, FR-02.04, BRL-01, BRL-02]
+      x-roles: [นักศึกษา, อาจารย์, เจ้าหน้าที่]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingCreate" }
+            example:
+              roomId: 1
+              startAt: "2026-12-10T13:00:00+07:00"
+              endAt: "2026-12-10T15:00:00+07:00"
+              purpose: ประชุมทีมโครงงาน ENGSE212
+      responses:
+        "201":
+          description: บันทึกการจองแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409":
+          description: ช่วงเวลาทับกับการจองที่ยืนยันแล้วหรือรออนุมัติของห้องเดียวกัน (FR-02.03)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                code: BOOKING_OVERLAP
+                message: ช่วงเวลานี้มีการจองแล้ว
+                details:
+                  freeSlots:
+                    - { startAt: "2026-12-10T08:00:00+07:00", endAt: "2026-12-10T13:00:00+07:00" }
+                    - { startAt: "2026-12-10T15:00:00+07:00", endAt: "2026-12-10T20:00:00+07:00" }
+        "422":
+          description: |
+            `BOOKING_DATE_INVALID` วันที่ผ่านมาแล้วหรือเกิน 14 วันนับจากวันนี้ (FR-02.04, BRL-01)
+            `VALIDATION_ERROR` ข้อมูลไม่ครบ หรือเวลาสิ้นสุดไม่หลังเวลาเริ่ม
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: BOOKING_DATE_INVALID, message: จองล่วงหน้าได้ไม่เกิน 14 วัน }
+
+  /api/bookings/{id}/cancel:
+    post:
+      tags: [booking]
+      operationId: cancelBooking
+      summary: ยกเลิกการจอง
+      description: |
+        ผู้จองยกเลิกการจองของตนเองได้เมื่อเหลือเวลามากกว่า 1 ชั่วโมงก่อนเวลาเริ่ม (BRL-03)
+        เจ้าหน้าที่ยกเลิกได้ทุกเวลา
+      x-requirements: [FR-02.06, BRL-03]
+      x-roles: [ผู้จอง, เจ้าหน้าที่]
+      parameters:
+        - $ref: "#/components/parameters/BookingId"
+      responses:
+        "200":
+          description: การจองเปลี่ยนเป็น `cancelled`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: |
+            `BOOKING_CANCEL_TOO_LATE` ผู้จองยกเลิกเมื่อเหลือเวลาไม่ถึง 1 ชั่วโมง ให้แจ้งเจ้าหน้าที่
+            `BOOKING_NOT_ACTIVE` การจองยกเลิกหรือไม่อนุมัติไปแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: BOOKING_CANCEL_TOO_LATE, message: ยกเลิกเองได้ถึง 1 ชั่วโมงก่อนเวลาเริ่ม กรุณาแจ้งเจ้าหน้าที่ }
+
+  /api/bookings/{id}/review:
+    patch:
+      tags: [booking]
+      operationId: reviewBooking
+      summary: อนุมัติหรือไม่อนุมัติคำขอที่รออนุมัติ
+      description: บันทึกผู้พิจารณาใน bookings.reviewed_by และสร้างงานแจ้งเตือนผู้จอง (FR-04.01)
+      x-requirements: [FR-02.05, FR-04.01]
+      x-roles: [เจ้าหน้าที่]
+      parameters:
+        - $ref: "#/components/parameters/BookingId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BookingReview" }
+            example: { decision: reject, note: ห้องปิดปรับปรุงวันนั้น }
+      responses:
+        "200":
+          description: การจองเปลี่ยนเป็น `confirmed` หรือ `rejected`
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Booking" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: การจองไม่ได้อยู่ในสถานะรออนุมัติ
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: BOOKING_NOT_PENDING, message: คำขอนี้พิจารณาไปแล้ว }
+
+  /api/loans:
+    post:
+      tags: [loan]
+      operationId: createLoan
+      summary: บันทึกการยืมอุปกรณ์
+      description: |
+        นักศึกษายืมพร้อมกันได้ไม่เกิน 3 ชิ้น ครั้งละไม่เกิน 7 วัน อาจารย์ไม่จำกัดจำนวน ครั้งละไม่เกิน 30 วัน (BRL-05)
+        ผู้ที่มีอุปกรณ์ค้างคืนยืมเพิ่มไม่ได้ (BRL-04)
+      x-requirements: [FR-03.01, FR-03.02, FR-03.03, BRL-04, BRL-05]
+      x-roles: [เจ้าหน้าที่]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoanCreate" }
+            example: { borrowerId: 1024, assetNo: EQ-2569-0007, dueAt: "2026-12-14T16:00:00+07:00" }
+      responses:
+        "201":
+          description: บันทึกการยืมแล้ว อุปกรณ์เปลี่ยนเป็นถูกยืม
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Loan" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: |
+            `LOAN_OVERDUE` ผู้ยืมมีอุปกรณ์ค้างคืน ส่งรายการที่ค้างใน details (FR-03.02)
+            `LOAN_LIMIT` นักศึกษายืมครบ 3 ชิ้นแล้ว (FR-03.03)
+            `EQUIPMENT_NOT_AVAILABLE` อุปกรณ์ถูกยืมอยู่หรือชำรุด
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example:
+                code: LOAN_OVERDUE
+                message: ผู้ยืมมีอุปกรณ์ค้างคืน
+                details:
+                  overdueLoans:
+                    - { loanId: 311, assetNo: EQ-2569-0003, dueAt: "2026-12-01T16:00:00+07:00" }
+        "422":
+          description: "`LOAN_DUE_INVALID` วันกำหนดคืนเกินที่ BRL-05 กำหนด หรือไม่หลังเวลาปัจจุบัน"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: LOAN_DUE_INVALID, message: นักศึกษายืมได้ครั้งละไม่เกิน 7 วัน }
+
+  /api/loans/{id}/return:
+    post:
+      tags: [loan]
+      operationId: returnLoan
+      summary: บันทึกการคืนและสภาพอุปกรณ์
+      x-requirements: [FR-03.04]
+      x-roles: [เจ้าหน้าที่]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoanReturn" }
+            example: { condition: damaged, note: สาย USB ขาด }
+      responses:
+        "200":
+          description: บันทึกวันเวลาคืนและสภาพแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Loan" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: คืนไปแล้ว
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+              example: { code: LOAN_ALREADY_RETURNED, message: รายการนี้คืนแล้ว }
+
+  /api/reports/usage:
+    get:
+      tags: [report]
+      operationId: getUsageReport
+      summary: อัตราการใช้ห้องรายสัปดาห์
+      description: ร้อยละของชั่วโมงที่จองแล้ว (สถานะยืนยันแล้ว) เทียบกับชั่วโมงที่เปิดให้จองของแต่ละห้อง
+      x-requirements: [FR-05.01]
+      x-roles: [เจ้าหน้าที่, อาจารย์, ผู้ดูแลระบบ]
+      parameters:
+        - { name: weekStart, in: query, required: true, description: วันจันทร์ของสัปดาห์, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: หนึ่งแถวต่อห้อง
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RoomUsage" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+  /api/reports/export.csv:
+    get:
+      tags: [report]
+      operationId: exportCsv
+      summary: ส่งออกการจองและการยืมเป็น CSV
+      description: ไฟล์ UTF-8 มี BOM เปิดใน Excel และ Google Sheets แล้วภาษาไทยไม่เพี้ยน (NFR-12)
+      x-requirements: [FR-05.03, NFR-12]
+      x-roles: [เจ้าหน้าที่, ผู้ดูแลระบบ]
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [bookings, loans] } }
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: ไฟล์ CSV แถวแรกเป็นชื่อคอลัมน์
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              example: attachment; filename="bookings-2026-12-01_2026-12-31.csv"
+          content:
+            text/csv:
+              schema: { type: string }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: labbook_sid
+      description: cookie ของ session ที่ได้จาก /api/auth/callback
+
+  parameters:
+    RoomId:
+      { name: id, in: path, required: true, description: รหัสห้อง (rooms.id), schema: { type: integer } }
+    BookingId:
+      { name: id, in: path, required: true, description: รหัสการจอง (bookings.id), schema: { type: integer } }
+
+  responses:
+    Unauthenticated:
+      description: ยังไม่ได้เข้าสู่ระบบ หรือ session หมดอายุ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: UNAUTHENTICATED, message: กรุณาเข้าสู่ระบบ }
+    Forbidden:
+      description: บทบาทนี้ไม่มีสิทธิ์ (NFR-07)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: FORBIDDEN, message: บทบาทนี้ไม่มีสิทธิ์ }
+    NotFound:
+      description: ไม่พบข้อมูลตามรหัสที่ขอ
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: NOT_FOUND, message: ไม่พบข้อมูล }
+    ValidationError:
+      description: พารามิเตอร์ไม่ครบหรือรูปแบบไม่ถูกต้อง
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { code: VALIDATION_ERROR, message: "ข้อมูลไม่ถูกต้อง: to ต้องไม่เกิน 7 วันจาก from" }
+
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: รหัสคงที่ หน้าเว็บใช้เลือกข้อความ และกรณีทดสอบใช้ตรวจผล
+          enum:
+            - UNAUTHENTICATED
+            - DOMAIN_NOT_ALLOWED
+            - FORBIDDEN
+            - NOT_FOUND
+            - VALIDATION_ERROR
+            - BOOKING_OVERLAP
+            - BOOKING_DATE_INVALID
+            - BOOKING_CANCEL_TOO_LATE
+            - BOOKING_NOT_ACTIVE
+            - BOOKING_NOT_PENDING
+            - LOAN_OVERDUE
+            - LOAN_LIMIT
+            - LOAN_DUE_INVALID
+            - EQUIPMENT_NOT_AVAILABLE
+            - LOAN_ALREADY_RETURNED
+        message:
+          type: string
+          description: ข้อความภาษาไทยสำหรับแสดงผู้ใช้
+        details:
+          type: object
+          description: ข้อมูลเพิ่มเติมตามรหัส เช่น freeSlots ของ BOOKING_OVERLAP หรือ overdueLoans ของ LOAN_OVERDUE
+          additionalProperties: true
+
+    BookingStatus:
+      type: string
+      description: ตามแผนภาพสถานะใน SRS หัวข้อ 3.5 · รออนุมัติ ยืนยันแล้ว ไม่อนุมัติ ยกเลิก
+      enum: [pending, confirmed, rejected, cancelled]
+
+    Room:
+      type: object
+      required: [id, code, name, seats]
+      properties:
+        id: { type: integer }
+        code: { type: string, example: LAB-1 }
+        name: { type: string, example: ห้องปฏิบัติการซอฟต์แวร์ 1 }
+        seats: { type: integer, example: 40 }
+        openTime: { type: string, example: "08:00" }
+        closeTime: { type: string, example: "20:00" }
+
+    ScheduleItem:
+      type: object
+      required: [startAt, endAt, status]
+      properties:
+        bookingId: { type: integer }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        status:
+          type: string
+          enum: [pending, confirmed]
+        bookedBy:
+          type: string
+          description: ชื่อผู้จอง ไม่มีฟิลด์นี้เมื่อผู้เรียกเป็นนักศึกษา (DR-02)
+        purpose:
+          type: string
+          description: ไม่มีฟิลด์นี้เมื่อผู้เรียกเป็นนักศึกษา (DR-02)
+
+    BookingCreate:
+      type: object
+      required: [roomId, startAt, endAt, purpose]
+      properties:
+        roomId: { type: integer }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time, description: ต้องหลัง startAt }
+        purpose: { type: string, minLength: 1, maxLength: 200 }
+
+    Booking:
+      type: object
+      required: [id, roomId, startAt, endAt, purpose, status, createdAt]
+      properties:
+        id: { type: integer }
+        roomId: { type: integer }
+        startAt: { type: string, format: date-time }
+        endAt: { type: string, format: date-time }
+        purpose: { type: string }
+        status: { $ref: "#/components/schemas/BookingStatus" }
+        reviewedBy:
+          type: [integer, "null"]
+          description: ผู้พิจารณา (FR-02.05) ค่าว่างถ้ายังไม่ได้พิจารณาหรือยืนยันทันที
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    BookingReview:
+      type: object
+      required: [decision]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        note: { type: string, maxLength: 200, description: เหตุผล แนบไปในอีเมลแจ้งผู้จอง }
+
+    LoanCreate:
+      type: object
+      required: [borrowerId, assetNo, dueAt]
+      properties:
+        borrowerId: { type: integer, description: users.id ของผู้ยืม }
+        assetNo: { type: string, description: รหัสครุภัณฑ์ (equipment.asset_no) }
+        dueAt: { type: string, format: date-time }
+
+    LoanReturn:
+      type: object
+      required: [condition]
+      properties:
+        condition: { type: string, enum: [normal, damaged], description: ปกติ หรือ ชำรุด (FR-03.04) }
+        note: { type: string, maxLength: 200 }
+
+    Loan:
+      type: object
+      required: [id, equipmentId, borrowerId, borrowedAt, dueAt]
+      properties:
+        id: { type: integer }
+        equipmentId: { type: integer }
+        assetNo: { type: string }
+        borrowerId: { type: integer }
+        borrowedAt: { type: string, format: date-time }
+        dueAt: { type: string, format: date-time }
+        returnedAt: { type: [string, "null"], format: date-time }
+        condition: { type: [string, "null"], enum: [normal, damaged, null] }
+
+    RoomUsage:
+      type: object
+      required: [roomId, roomCode, bookedHours, openHours, usagePercent]
+      properties:
+        roomId: { type: integer }
+        roomCode: { type: string }
+        bookedHours: { type: number }
+        openHours: { type: number }
+        usagePercent: { type: number, minimum: 0, maximum: 100 }
