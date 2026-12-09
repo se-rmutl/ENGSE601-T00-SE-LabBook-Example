@@ -54,7 +54,7 @@ npm run test:api              # integration และ API test ด้วย Supe
 |---|---|---|
 | แบบเสนอโครงงาน | `docs/srs/proposal.pdf` | ไม่มีในตัวอย่างนี้ ทีมของคุณใช้ SE02 ฉบับล่าสุดของทีม |
 | SRS และ RTM | [docs/srs/SRS-T00.pdf](docs/srs/SRS-T00.pdf) · [.docx](docs/srs/SRS-T00.docx) | 1.2 · 18 ธ.ค. 2569 · tag `srs-v1.2` (repo ตัวอย่างเก็บเฉพาะฉบับล่าสุด ทีมจริงมี tag ทุกฉบับ) |
-| เอกสารออกแบบ | [docs/design/SDD-T00.pdf](docs/design/SDD-T00.pdf) · [.docx](docs/design/SDD-T00.docx) | 1.1 · 18 ธ.ค. 2569 · tag `sdd-v1.1` |
+| เอกสารออกแบบ | [docs/design/SDD-T00.pdf](docs/design/SDD-T00.pdf) · [.docx](docs/design/SDD-T00.docx) · [ส่งเป็น 3 ครั้ง](docs/design/README.md) | 1.1 · 12 ม.ค. 2570 · tag `sdd-v1.1` |
 | สเปก API | [docs/design/openapi.yaml](docs/design/openapi.yaml) | 1.1 · คู่กับเอกสารออกแบบหัวข้อ 6.2 (OpenAPI 3.1) |
 | V&V Profile | [docs/vv/00-vv-profile.md](docs/vv/00-vv-profile.md) | 1.0 · 30 พ.ย. 2569 |
 | V&V Strategy | [docs/vv/02-vv-strategy.md](docs/vv/02-vv-strategy.md) | 1.0 · 4 ธ.ค. 2569 |
@@ -67,4 +67,5 @@ npm run test:api              # integration และ API test ด้วย Supe
 - วิธีรวมโค้ด: ทำงานใน branch แยกชื่อ `feature/F-02-booking` แบบนี้ เปิด pull request ให้เพื่อนรีวิว 1 คน (งานใน F-01 รีวิว 2 คน) แล้วจึง merge
 - CI ที่รันทุก pull request: GitHub Actions รัน ESLint และ unit test ต้องผ่านก่อน merge
 - แจ้งข้อบกพร่อง: เปิด issue ติดป้าย `type:defect` กับป้ายความรุนแรงหนึ่งป้าย `severity:critical`, `severity:major` หรือ `severity:minor`
+- ขอเปลี่ยน SRS ระหว่างออกแบบ: เปิด issue ติดป้าย `type:change` บอกข้อที่แก้ เหตุผล และส่วนของแบบที่กระทบ (SRS ฉบับ 1.1 เป็น baseline)
 - รุ่นของเอกสาร: ใช้ git tag เช่น `srs-v1.0`, `srs-v1.1`, `sdd-v1.0`

@@ -11,15 +11,15 @@ info:
   version: "1.1"
   summary: API ของระบบจองห้องปฏิบัติการและยืมอุปกรณ์ (ระบบสมมุติ)
   description: |
-    อ้างอิง SRS ระบบ SE LabBook ฉบับ 1.2 และเอกสารออกแบบฉบับ 1.1 (18 ธ.ค. 2569)
+    อ้างอิง SRS ระบบ SE LabBook ฉบับ 1.2 และเอกสารออกแบบฉบับ 1.1 (12 ม.ค. 2570)
 
     - เวลาทุกค่าเป็น ISO 8601 พร้อมเขตเวลา เช่น `2026-12-10T13:00:00+07:00`
     - ข้อผิดพลาดทุกกรณีตอบเป็น `Error` รหัสในฟิลด์ `code` คงที่ ใช้เขียนกรณีทดสอบได้
     - ทุกคำขอที่สร้างหรือเปลี่ยนข้อมูล API เขียน audit_logs ใน transaction เดียวกัน (NFR-06)
 
     ประวัติ
-    - 1.0 (14 ธ.ค. 2569) ฉบับส่งทบทวนการออกแบบครั้งที่ 4
-    - 1.1 (18 ธ.ค. 2569) ตารางห้องแยกข้อมูลตอบกลับตามบทบาท (DR-02) ตามผลการทบทวนข้อ 2
+    - 1.0 (29 ธ.ค. 2569) ฉบับส่งตรวจแบบไขว้ทีม (D08-B) · วาด SD-05 แล้วพบว่าขาด GET /api/users, GET /api/equipment และ GET /api/equipment/{id}/loans จึงเพิ่ม
+    - 1.1 (12 ม.ค. 2570) ตารางห้องแยกข้อมูลตอบกลับตามบทบาท (DR-02) ตามผลตรวจแบบไขว้ทีมข้อ 2 (D08-C)
 servers:
   - url: http://localhost:3000
     description: เครื่องของนักพัฒนา (npm run dev)
@@ -236,6 +236,28 @@ paths:
               schema: { $ref: "#/components/schemas/Error" }
               example: { code: BOOKING_NOT_PENDING, message: คำขอนี้พิจารณาไปแล้ว }
 
+  /api/users:
+    get:
+      tags: [loan]
+      operationId: searchBorrowers
+      summary: ค้นหาผู้ยืมด้วยรหัสหรือชื่อ พร้อมของที่ยืมอยู่
+      description: |
+        ใช้ที่เคาน์เตอร์ก่อนบันทึกการยืม (UC-05 ขั้น 1–2) แสดงของที่ยืมอยู่และของที่เกินกำหนด
+        ตอบเฉพาะข้อมูลที่เจ้าหน้าที่ต้องใช้ ไม่ส่งอีเมล (DR-01)
+      x-requirements: [FR-03.01, FR-03.02]
+      x-roles: [เจ้าหน้าที่]
+      parameters:
+        - { name: q, in: query, required: true, description: รหัสนักศึกษาหรือบุคลากร หรือส่วนของชื่อ อย่างน้อย 3 ตัวอักษร, schema: { type: string, minLength: 3 } }
+      responses:
+        "200":
+          description: ผู้ใช้ที่ตรงกัน ไม่เกิน 20 คน
+          content:
+            application/json:
+              schema: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/Borrower" } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
   /api/loans:
     post:
       tags: [loan]
@@ -265,7 +287,7 @@ paths:
           description: |
             `LOAN_OVERDUE` ผู้ยืมมีอุปกรณ์ค้างคืน ส่งรายการที่ค้างใน details (FR-03.02)
             `LOAN_LIMIT` นักศึกษายืมครบ 3 ชิ้นแล้ว (FR-03.03)
-            `EQUIPMENT_NOT_AVAILABLE` อุปกรณ์ถูกยืมอยู่หรือชำรุด
+            `EQUIPMENT_NOT_AVAILABLE` อุปกรณ์ถูกยืมอยู่หรือชำรุด รวมถึงกรณีบันทึกพร้อมกันแล้วขัด index one_active_loan (FR-03.01, ADR-04)
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
@@ -312,6 +334,46 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Error" }
               example: { code: LOAN_ALREADY_RETURNED, message: รายการนี้คืนแล้ว }
+
+  /api/equipment:
+    get:
+      tags: [loan]
+      operationId: searchEquipment
+      summary: ค้นหาอุปกรณ์ตามประเภท สถานะ หรือรหัสครุภัณฑ์
+      x-requirements: [FR-03.06]
+      x-roles: [เจ้าหน้าที่, อาจารย์]
+      parameters:
+        - { name: type, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/EquipmentStatus" } }
+        - { name: assetNo, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: อุปกรณ์ที่ตรงเงื่อนไข เรียงตามรหัสครุภัณฑ์
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Equipment" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+
+  /api/equipment/{id}/loans:
+    get:
+      tags: [loan]
+      operationId: getEquipmentLoans
+      summary: ประวัติยืม-คืนของอุปกรณ์
+      x-requirements: [FR-03.05]
+      x-roles: [เจ้าหน้าที่]
+      parameters:
+        - $ref: "#/components/parameters/EquipmentId"
+        - { name: from, in: query, description: ตั้งแต่วันที่ ค่าเริ่มต้นย้อนหลัง 1 ปี, schema: { type: string, format: date } }
+      responses:
+        "200":
+          description: รายการยืม-คืน ใหม่สุดก่อน
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Loan" } }
+        "401": { $ref: "#/components/responses/Unauthenticated" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
 
   /api/reports/usage:
     get:
@@ -374,6 +436,8 @@ components:
       { name: id, in: path, required: true, description: รหัสห้อง (rooms.id), schema: { type: integer } }
     BookingId:
       { name: id, in: path, required: true, description: รหัสการจอง (bookings.id), schema: { type: integer } }
+    EquipmentId:
+      { name: id, in: path, required: true, description: รหัสอุปกรณ์ (equipment.id), schema: { type: integer } }
 
   responses:
     Unauthenticated:
@@ -525,6 +589,33 @@ components:
         dueAt: { type: string, format: date-time }
         returnedAt: { type: [string, "null"], format: date-time }
         condition: { type: [string, "null"], enum: [normal, damaged, null] }
+
+    Borrower:
+      type: object
+      required: [id, name, role, openLoans]
+      properties:
+        id: { type: integer, description: users.id }
+        name: { type: string }
+        role: { type: string, enum: [student, teacher, staff] }
+        openLoans:
+          type: array
+          description: ของที่ยืมอยู่ (ยังไม่คืน) รายการที่เลยกำหนดคืนคือรายการที่จะทำให้ได้ LOAN_OVERDUE
+          items: { $ref: "#/components/schemas/Loan" }
+
+    EquipmentStatus:
+      type: string
+      enum: [AVAILABLE, ON_LOAN, DAMAGED]
+      description: พร้อมให้ยืม · ถูกยืม · ชำรุด (เอกสารออกแบบหัวข้อ 5.2)
+
+    Equipment:
+      type: object
+      required: [id, assetNo, type, name, status]
+      properties:
+        id: { type: integer }
+        assetNo: { type: string, description: รหัสครุภัณฑ์ }
+        type: { type: string }
+        name: { type: string }
+        status: { $ref: "#/components/schemas/EquipmentStatus" }
 
     RoomUsage:
       type: object
