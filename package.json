@@ -1,0 +1,17 @@
+{
+  "name": "se-labbook-t00",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ตัวอย่างทีม T00 รายวิชา ENGSE601 มีเฉพาะโค้ดกฎการยืม (src/loan) ไว้สาธิต static analysis",
+  "scripts": {
+    "lint": "eslint .",
+    "lint:gate": "eslint . --max-warnings 0",
+    "test": "jest"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "globals": "^16.5.0",
+    "jest": "^30.2.0"
+  }
+}

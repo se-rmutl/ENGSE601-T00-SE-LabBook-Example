@@ -1,6 +1,6 @@
 # SE LabBook ระบบจองห้องปฏิบัติการและยืมอุปกรณ์
 
-> **repo ตัวอย่างของรายวิชา ENGSE601** จากทีมสมมุติ T00 ชื่อบุคคล บัญชี GitHub และข้อมูลทั้งหมดเป็นข้อมูลสมมุติ ไม่มีซอร์สโค้ดจริง
+> **repo ตัวอย่างของรายวิชา ENGSE601** จากทีมสมมุติ T00 ชื่อบุคคล บัญชี GitHub และข้อมูลทั้งหมดเป็นข้อมูลสมมุติ ซอร์สโค้ดมีเฉพาะกฎการยืม `src/loan/` ไว้สาธิต linter และ code review (ครั้งที่ 4)
 > ใช้ดูว่า README และเอกสารแต่ละชิ้นควรอยู่ที่ไหน เขียนอย่างไร อาจารย์เติมไฟล์ตัวอย่างเมื่อแต่ละงานเปิด
 > ทีมของคุณเขียนจากระบบของตัวเองตามแม่แบบ `readme-template.md` ห้ามคัดลอกไฟล์ตัวอย่างไปส่ง
 
@@ -41,9 +41,10 @@ npm run migrate               # สร้างตารางและข้อ
 npm run dev                   # เว็บที่ http://localhost:5173 · API ที่ http://localhost:3000
 ```
 
-รันชุดทดสอบ
+รันชุดทดสอบและ linter
 
 ```bash
+npm run lint                  # ESLint ตามกฎใน eslint.config.js
 npm test                      # unit test ด้วย Jest
 npm run test:api              # integration และ API test ด้วย Supertest (ต้องเปิดฐานข้อมูลก่อน)
 ```
@@ -65,7 +66,7 @@ npm run test:api              # integration และ API test ด้วย Supe
 
 - branch หลัก: `main` ห้าม push ตรง
 - วิธีรวมโค้ด: ทำงานใน branch แยกชื่อ `feature/F-02-booking` แบบนี้ เปิด pull request ให้เพื่อนรีวิว 1 คน (งานใน F-01 รีวิว 2 คน) แล้วจึง merge
-- CI ที่รันทุก pull request: GitHub Actions รัน ESLint และ unit test ต้องผ่านก่อน merge
+- CI ที่รันทุก pull request: [.github/workflows/lint.yml](.github/workflows/lint.yml) รัน ESLint (ไม่มี error และ warning) และ unit test ต้องผ่านก่อน merge · กฎ ESLint และเพดาน cyclomatic complexity 10 อยู่ใน [eslint.config.js](eslint.config.js)
 - แจ้งข้อบกพร่อง: เปิด issue ติดป้าย `type:defect` กับป้ายความรุนแรงหนึ่งป้าย `severity:critical`, `severity:major` หรือ `severity:minor`
 - ขอเปลี่ยน SRS ระหว่างออกแบบ: เปิด issue ติดป้าย `type:change` บอกข้อที่แก้ เหตุผล และส่วนของแบบที่กระทบ (SRS ฉบับ 1.1 เป็น baseline)
 - รุ่นของเอกสาร: ใช้ git tag เช่น `srs-v1.0`, `srs-v1.1`, `sdd-v1.0`
