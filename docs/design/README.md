@@ -7,6 +7,7 @@
 |---|---|
 | [SDD-T00.pdf](SDD-T00.pdf) · [SDD-T00.docx](SDD-T00.docx) | เอกสารออกแบบฉบับ 1.1 (12 ม.ค. 2570) ครบทั้ง 3 ช่วง |
 | [openapi.yaml](openapi.yaml) | สเปก API ฉบับเต็มของหัวข้อ 6.2 (OpenAPI 3.1) ทุก operation มี `x-requirements` และ `x-roles` |
+| [walkthrough-d08a.md](walkthrough-d08a.md) | ผล walkthrough ร่างสถาปัตยกรรมในครั้งที่ 4: บัตรคำถาม 4 ใบและการตัดสินทุกใบ (ตัวอย่าง ไม่ใช่ไฟล์ที่ต้องส่ง) |
 
 ## เอกสารนี้ส่งเป็น 3 ครั้ง
 

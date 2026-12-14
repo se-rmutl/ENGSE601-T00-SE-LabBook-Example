@@ -69,5 +69,6 @@ npm test                      # unit test ด้วย Jest
 - วิธีรวมโค้ด: ทำงานใน branch แยกชื่อ `feature/F-02-booking` แบบนี้ เปิด pull request ให้เพื่อนรีวิว 1 คน (งานใน F-01 รีวิว 2 คน) แล้วจึง merge
 - CI ที่รันทุก pull request: [.github/workflows/lint.yml](.github/workflows/lint.yml) รัน ESLint (ไม่มี error และ warning) และ unit test ต้องผ่านก่อน merge · กฎ ESLint และเพดาน cyclomatic complexity 10 อยู่ใน [eslint.config.js](eslint.config.js)
 - แจ้งข้อบกพร่อง: เปิด issue ติดป้าย `type:defect` กับป้ายความรุนแรงหนึ่งป้าย `severity:critical`, `severity:major` หรือ `severity:minor`
-- ขอเปลี่ยน SRS ระหว่างออกแบบ: เปิด issue ติดป้าย `type:change` บอกข้อที่แก้ เหตุผล และส่วนของแบบที่กระทบ (SRS ฉบับ 1.1 เป็น baseline)
+- ขอเปลี่ยน SRS ระหว่างออกแบบ: เปิด issue ติดป้าย `type:change` บอกข้อที่แก้ เหตุผล และส่วนของแบบที่กระทบ (SRS ฉบับ 1.1 เป็น baseline) ตัวอย่าง: [issue #7](https://github.com/se-rmutl/ENGSE601-T00-SE-LabBook-Example/issues/7)
+- ตัวอย่าง pull request ที่ผ่านการรีวิวครบรอบ (D09): [PR #8](https://github.com/se-rmutl/ENGSE601-T00-SE-LabBook-Example/pull/8) ความเห็น `[ต้องแก้]` `[ถาม]` `[เสนอ]` → แก้และตอบทุกข้อ → รีวิวรอบ 2 → merge
 - รุ่นของเอกสาร: ใช้ git tag เช่น `srs-v1.0`, `srs-v1.1`, `sdd-v1.0`
