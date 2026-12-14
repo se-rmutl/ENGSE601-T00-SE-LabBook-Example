@@ -1,6 +1,4 @@
 // LoanPolicy: ตรวจกฎการยืมก่อนบันทึก (เอกสารออกแบบหัวข้อ 7.2 · ADR-04)
-// ลำดับการตรวจตามแผนภาพกิจกรรมหัวข้อ 5.3: ค้างคืน (BRL-04) → จำนวนชิ้น → วันกำหนดคืน (BRL-05)
-// ค่าจำกัดมาจากตาราง settings ส่งเข้ามาเป็นพารามิเตอร์ จึงทดสอบได้โดยไม่ต้องมีฐานข้อมูล
 // โค้ดตัวอย่างของทีมสมมุติ T00 ใช้สาธิต linter และ code review ในรายวิชา ENGSE601 ครั้งที่ 4
 'use strict';
 
@@ -15,29 +13,31 @@ function isOverdue(loan, now) {
   return loan.returnedAt === null && loan.dueAt < now;
 }
 
-/**
- * @param {{role: string}} borrower ผู้ยืม
- * @param {Array<{id: string, dueAt: Date, returnedAt: Date|null}>} openLoans รายการที่ยังไม่คืนของผู้ยืม
- * @param {Date} dueAt วันกำหนดคืนที่เจ้าหน้าที่เลือก
- * @param {Date} now เวลาปัจจุบัน
- * @param {{maxItems: Object<string, number>, maxDays: Object<string, number>}} settings ค่าจากตาราง settings
- */
+// เพิ่มบทบาท STAFF ยืมได้ 30 วันเหมือนอาจารย์ (F-03 Sprint 2)
 function check(borrower, openLoans, dueAt, now, settings) {
-  const overdue = openLoans.filter((loan) => isOverdue(loan, now));
-  if (overdue.length > 0) {
-    return fail('LOAN_OVERDUE', overdue); // BRL-04 · FR-03.02 แสดงทุกรายการที่ค้าง
+  let message = '';
+  if (borrower.role == 'STUDENT') {
+    if (openLoans.length >= 3) {
+      return fail('LOAN_LIMIT');
+    }
   }
-
-  const maxItems = settings.maxItems[borrower.role]; // ไม่มีค่า = ไม่จำกัดจำนวน
-  if (maxItems !== undefined && openLoans.length >= maxItems) {
-    return fail('LOAN_LIMIT'); // BRL-05 · FR-03.03
+  for (const loan of openLoans) {
+    if (loan.returnedAt == null && loan.dueAt < now) {
+      console.log('overdue', borrower, loan);
+      return fail('LOAN_OVERDUE', [loan]);
+    }
   }
-
-  const maxDays = settings.maxDays[borrower.role];
+  let maxDays = 0;
+  if (borrower.role == 'STUDENT') {
+    maxDays = 7;
+  } else if (borrower.role == 'TEACHER') {
+    maxDays = 30;
+  } else if (borrower.role == 'STAFF') {
+    maxDays = 30;
+  }
   if (dueAt <= now || dueAt - now > maxDays * DAY_MS) {
-    return fail('LOAN_DUE_INVALID'); // BRL-05 · 7 หรือ 30 วันตามบทบาท
+    return fail('LOAN_DUE_INVALID');
   }
-
   return OK;
 }
 
