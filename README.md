@@ -31,7 +31,7 @@
 - บริการภายนอกที่ระบบใช้: Microsoft Entra ID สำหรับเข้าสู่ระบบด้วยบัญชีมหาวิทยาลัย · เซิร์ฟเวอร์อีเมล SMTP ของมหาวิทยาลัย
 - สิ่งที่ต้องติดตั้งก่อน: Node.js 22 · Docker Desktop (ใช้รันฐานข้อมูล)
 
-ติดตั้งและรันบนเครื่องตัวเอง
+ติดตั้งและรันบนเครื่องตัวเอง (ตัวอย่างการเขียนของทีมที่มีระบบครบ · repo ตัวอย่างนี้ไม่มีส่วนนี้ คำสั่งจึงรันไม่ได้)
 
 ```bash
 cp .env.example .env          # ใส่ค่าของตัวเอง ไฟล์ .env ไม่ commit
@@ -39,14 +39,15 @@ docker compose up -d db       # PostgreSQL 16 ที่พอร์ต 5432
 npm install
 npm run migrate               # สร้างตารางและข้อมูลทดสอบสมมุติ
 npm run dev                   # เว็บที่ http://localhost:5173 · API ที่ http://localhost:3000
+npm run test:api              # integration และ API test ด้วย Supertest (ต้องเปิดฐานข้อมูลก่อน)
 ```
 
-รันชุดทดสอบและ linter
+รัน linter และ unit test (คำสั่งที่รันได้จริงใน repo ตัวอย่างนี้ ใช้กับโค้ด `src/loan/`)
 
 ```bash
+npm install
 npm run lint                  # ESLint ตามกฎใน eslint.config.js
 npm test                      # unit test ด้วย Jest
-npm run test:api              # integration และ API test ด้วย Supertest (ต้องเปิดฐานข้อมูลก่อน)
 ```
 
 ## 4. เอกสารของโครงงาน
