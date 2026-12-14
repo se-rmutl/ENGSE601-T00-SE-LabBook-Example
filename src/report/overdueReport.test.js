@@ -9,7 +9,15 @@ test('FR-05.02 นับจำนวนวันที่เกินกำห�
   expect(overdueDays(loan('L1', -72), now)).toBe(3);
 });
 
-test('FR-05.02 รายการมีทุกชิ้นที่ส่งเข้ามา', () => {
-  const list = overdueList([loan('L1', -72), loan('L2', -24)], now);
-  expect(list.map((l) => l.id)).toHaveLength(2);
+test('FR-05.02 เกินกำหนด 5 ชั่วโมง นับเป็น 1 วัน', () => {
+  expect(overdueDays(loan('L1', -5), now)).toBe(1);
+});
+
+test('FR-05.02 แสดงเฉพาะชิ้นที่ค้างคืน เรียงจากค้างนานที่สุด', () => {
+  const list = overdueList([loan('L1', -24), loan('L2', 48), loan('L3', -72)], now);
+  expect(list.map((l) => l.id)).toEqual(['L3', 'L1']);
+});
+
+test('FR-05.02 ครบกำหนดพอดียังไม่นับว่าค้าง', () => {
+  expect(overdueList([loan('L1', 0)], now)).toEqual([]);
 });
