@@ -1,6 +1,6 @@
 # SE LabBook ระบบจองห้องปฏิบัติการและยืมอุปกรณ์
 
-> **repo ตัวอย่างของรายวิชา ENGSE601** จากทีมสมมุติ T00 ชื่อบุคคล บัญชี GitHub และข้อมูลทั้งหมดเป็นข้อมูลสมมุติ ไม่มีซอร์สโค้ดจริง
+> **repo ตัวอย่างของรายวิชา ENGSE601** จากทีมสมมุติ T00 ชื่อบุคคล บัญชี GitHub และข้อมูลทั้งหมดเป็นข้อมูลสมมุติ ซอร์สโค้ดมีเฉพาะกฎการยืม `src/loan/` ไว้สาธิต linter และ code review (ครั้งที่ 4)
 > ใช้ดูว่า README และเอกสารแต่ละชิ้นควรอยู่ที่ไหน เขียนอย่างไร อาจารย์เติมไฟล์ตัวอย่างเมื่อแต่ละงานเปิด
 > ทีมของคุณเขียนจากระบบของตัวเองตามแม่แบบ `readme-template.md` ห้ามคัดลอกไฟล์ตัวอย่างไปส่ง
 
@@ -31,7 +31,7 @@
 - บริการภายนอกที่ระบบใช้: Microsoft Entra ID สำหรับเข้าสู่ระบบด้วยบัญชีมหาวิทยาลัย · เซิร์ฟเวอร์อีเมล SMTP ของมหาวิทยาลัย
 - สิ่งที่ต้องติดตั้งก่อน: Node.js 22 · Docker Desktop (ใช้รันฐานข้อมูล)
 
-ติดตั้งและรันบนเครื่องตัวเอง
+ติดตั้งและรันบนเครื่องตัวเอง (ตัวอย่างการเขียนของทีมที่มีระบบครบ · repo ตัวอย่างนี้ไม่มีส่วนนี้ คำสั่งจึงรันไม่ได้)
 
 ```bash
 cp .env.example .env          # ใส่ค่าของตัวเอง ไฟล์ .env ไม่ commit
@@ -39,13 +39,15 @@ docker compose up -d db       # PostgreSQL 16 ที่พอร์ต 5432
 npm install
 npm run migrate               # สร้างตารางและข้อมูลทดสอบสมมุติ
 npm run dev                   # เว็บที่ http://localhost:5173 · API ที่ http://localhost:3000
+npm run test:api              # integration และ API test ด้วย Supertest (ต้องเปิดฐานข้อมูลก่อน)
 ```
 
-รันชุดทดสอบ
+รัน linter และ unit test (คำสั่งที่รันได้จริงใน repo ตัวอย่างนี้ ใช้กับโค้ด `src/loan/`)
 
 ```bash
+npm install
+npm run lint                  # ESLint ตามกฎใน eslint.config.js
 npm test                      # unit test ด้วย Jest
-npm run test:api              # integration และ API test ด้วย Supertest (ต้องเปิดฐานข้อมูลก่อน)
 ```
 
 ## 4. เอกสารของโครงงาน
@@ -65,7 +67,7 @@ npm run test:api              # integration และ API test ด้วย Supe
 
 - branch หลัก: `main` ห้าม push ตรง
 - วิธีรวมโค้ด: ทำงานใน branch แยกชื่อ `feature/F-02-booking` แบบนี้ เปิด pull request ให้เพื่อนรีวิว 1 คน (งานใน F-01 รีวิว 2 คน) แล้วจึง merge
-- CI ที่รันทุก pull request: GitHub Actions รัน ESLint และ unit test ต้องผ่านก่อน merge
+- CI ที่รันทุก pull request: [.github/workflows/lint.yml](.github/workflows/lint.yml) รัน ESLint (ไม่มี error และ warning) และ unit test ต้องผ่านก่อน merge · กฎ ESLint และเพดาน cyclomatic complexity 10 อยู่ใน [eslint.config.js](eslint.config.js)
 - แจ้งข้อบกพร่อง: เปิด issue ติดป้าย `type:defect` กับป้ายความรุนแรงหนึ่งป้าย `severity:critical`, `severity:major` หรือ `severity:minor`
 - ขอเปลี่ยน SRS ระหว่างออกแบบ: เปิด issue ติดป้าย `type:change` บอกข้อที่แก้ เหตุผล และส่วนของแบบที่กระทบ (SRS ฉบับ 1.1 เป็น baseline)
 - รุ่นของเอกสาร: ใช้ git tag เช่น `srs-v1.0`, `srs-v1.1`, `sdd-v1.0`

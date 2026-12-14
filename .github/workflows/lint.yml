@@ -1,0 +1,31 @@
+# ตรวจทุก pull request ก่อน merge (D09 ของรายวิชา ENGSE601)
+# quality gate: lint ต้องไม่มี error และ warning · unit test ต้องผ่านทั้งหมด
+name: lint
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: ESLint (quality gate)
+        run: npx eslint . --max-warnings 0
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
